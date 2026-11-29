@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tumbleworks — a physics sandbox</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="toolbar" aria-label="Tumbleworks toolbox">
+    <h1 id="brand">TUMBLE<span>WORKS</span></h1>
+    <p id="tagline">a physics sandbox</p>
+
+    <section class="panel" id="panel-spawn">
+      <h2>Spawn</h2>
+      <div class="grid" id="spawn-grid">
+        <button type="button" data-spawn="crate" id="spawn-crate">Crate</button>
+        <button type="button" data-spawn="ball" id="spawn-ball">Ball</button>
+        <button type="button" data-spawn="plank" id="spawn-plank">Plank</button>
+        <button type="button" data-spawn="wheel" id="spawn-wheel">Wheel</button>
+        <button type="button" data-spawn="polygon" id="spawn-polygon">Polygon</button>
+        <button type="button" data-spawn="bomb" id="spawn-bomb">Bomb</button>
+        <button type="button" data-spawn="car" id="spawn-car">Car</button>
+        <button type="button" data-spawn="wrecking" id="spawn-wrecking">Wrecker</button>
+      </div>
+      <h2>Material</h2>
+      <div class="grid" id="material-grid">
+        <button type="button" data-material="wood" id="mat-wood" class="on">Wood</button>
+        <button type="button" data-material="metal" id="mat-metal">Metal</button>
+        <button type="button" data-material="rubber" id="mat-rubber">Rubber</button>
+        <button type="button" data-material="ice" id="mat-ice">Ice</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-tools">
+      <h2>Tools</h2>
+      <div class="grid" id="tool-grid">
+        <button type="button" data-tool="drag" id="tool-drag" class="on">Drag</button>
+        <button type="button" data-tool="rotate" id="tool-rotate">Rotate</button>
+        <button type="button" data-tool="nail" id="tool-nail">Nail</button>
+        <button type="button" data-tool="rope" id="tool-rope">Rope</button>
+        <button type="button" data-tool="erase" id="tool-erase">Erase</button>
+        <button type="button" data-tool="blast" id="tool-blast">Blast</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-world">
+      <h2>Gravity</h2>
+      <div class="grid" id="gravity-grid">
+        <button type="button" data-gravity="down" id="grav-down" class="on">Down</button>
+        <button type="button" data-gravity="up" id="grav-up">Up</button>
+        <button type="button" data-gravity="left" id="grav-left">Left</button>
+        <button type="button" data-gravity="right" id="grav-right">Right</button>
+        <button type="button" data-gravity="zero" id="grav-zero">Zero-G</button>
+      </div>
+      <label class="slider" for="gravity-strength">Strength
+        <input type="range" id="gravity-strength" min="0" max="2" step="0.1" value="1">
+      </label>
+      <h2>Time</h2>
+      <div class="grid" id="time-grid">
+        <button type="button" data-time="pause" id="time-pause">Pause</button>
+        <button type="button" data-time="slow" id="time-slow">Slow-mo</button>
+        <button type="button" data-time="normal" id="time-normal" class="on">Normal</button>
+        <button type="button" data-time="fast" id="time-fast">Fast</button>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-scenes">
+      <h2>Scenes</h2>
+      <div class="grid" id="scene-grid">
+        <button type="button" data-scene="tower" id="scene-tower">Tower Demolition</button>
+        <button type="button" data-scene="bridge" id="scene-bridge">Bridge Test</button>
+        <button type="button" data-scene="ramp" id="scene-ramp">Ramp Jump</button>
+        <button type="button" data-scene="playground" id="scene-playground">Playground</button>
+      </div>
+      <button type="button" id="btn-clear">Clear everything</button>
+    </section>
+
+    <section class="panel" id="panel-stats">
+      <div class="stat"><span>Objects</span><strong id="stat-objects">0</strong></div>
+      <div class="stat"><span>FPS</span><strong id="stat-fps">60</strong></div>
+      <div class="stat"><span id="stat-extra-label">Toppled</span><strong id="stat-extra">—</strong></div>
+      <p id="message" role="status">Pick a scene, or spawn something and knock it down.</p>
+      <p id="help">A / D drive the car · Space pauses · click a bomb to light it</p>
+    </section>
+  </aside>
+  <main id="stage-wrap">
+    <canvas id="stage" aria-label="Tumbleworks physics stage"></canvas>
+  </main>
+</div>
+<script src="./vendor/matter.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

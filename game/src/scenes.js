@@ -1,0 +1,259 @@
+// scenes.js — the four preset scenes. Each one is a small physics problem
+// with a visible result: a tower and a bomb, a gap and the parts to bridge
+// it, a ramp and a car, and a playground where everything is already
+// moving. Scenes are laid out from the stage size so they frame well at
+// any window size.
+
+const { Bodies, Body, Composite, Constraint } = window.Matter;
+import { makeBall, makeBomb, makeCrate, makePlank } from './materials.js';
+import { buildCar, buildWreckingBall } from './vehicles.js';
+
+function addStatic(game, body, style) {
+  body.isStatic = true;
+  body.plugin = body.plugin || {};
+  body.plugin.tw = { kind: 'static', material: 'static', style };
+  Composite.add(game.world, body);
+  return body;
+}
+
+// The stage's floor, walls and ceiling: thick static slabs just outside
+// the visible edges so nothing ever leaves the world.
+export function addBounds(game) {
+  const { W, H } = game;
+  const t = 60;
+  addStatic(game, Bodies.rectangle(W / 2, H + t / 2 - 6, W + t * 2, t), 'ground');
+  addStatic(game, Bodies.rectangle(W / 2, -t / 2 + 4, W + t * 2, t), 'beam');
+  addStatic(game, Bodies.rectangle(-t / 2 + 4, H / 2, t, H * 2), 'beam');
+  addStatic(game, Bodies.rectangle(W + t / 2 - 4, H / 2, t, H * 2), 'beam');
+}
+
+function floorTop(game) { return game.H - 6; }
+
+// ---- Tower Demolition -------------------------------------------------
+// Eight storeys of crate columns and plank floors, a bomb at the base and
+// a pyramid of steel balls waiting to roll through the wreckage.
+export function buildTowerScene(game) {
+  const { W } = game;
+  const baseY = floorTop(game);
+  const cx = W * 0.60;
+  const tower = [];
+  const add = (body) => { Composite.add(game.world, body); tower.push({ body, x: body.position.x, y: body.position.y }); return body; };
+
+  const storeys = 8;
+  const crateSize = 44;
+  const gap = 118; // distance between the two columns of a storey
+  let y = baseY;
+  add(makePlank(cx, y - 9, 'wood', gap + 120));
+  y -= 18;
+  for (let s = 0; s < storeys; s += 1) {
+    add(makeCrate(cx - gap / 2, y - crateSize / 2, s % 3 === 2 ? 'metal' : 'wood', crateSize));
+    add(makeCrate(cx + gap / 2, y - crateSize / 2, s % 3 === 1 ? 'metal' : 'wood', crateSize));
+    y -= crateSize;
+    add(makePlank(cx, y - 9, 'wood', gap + 110));
+    y -= 18;
+  }
+  add(makeBall(cx, y - 22, 'rubber', 21)); // the cherry on top
+
+  const bomb = makeBomb(cx, baseY - 24);
+  Composite.add(game.world, bomb);
+  const bomb2 = makeBomb(cx + gap / 2 + 66, baseY - 22);
+  Composite.add(game.world, bomb2);
+
+  // A pyramid of metal balls on the left, ammunition for the aftermath.
+  const px = W * 0.16;
+  for (let row = 0; row < 3; row += 1) {
+    for (let i = 0; i < 3 - row; i += 1) {
+      Composite.add(game.world, makeBall(px + i * 46 + row * 23, baseY - 23 - row * 42, 'metal', 21));
+    }
+  }
+  game.tower = { blocks: tower, bombs: [bomb, bomb2] };
+  game.sceneKind = 'tower';
+  return 'Tower Demolition: eight storeys, one bomb at the base. Click the bomb and count the fall.';
+}
+
+// What share of the tower's parts have been knocked out of place.
+export function towerToppledPercent(game) {
+  if (!game.tower) return null;
+  const blocks = game.tower.blocks;
+  if (blocks.length === 0) return 0;
+  let down = 0;
+  for (const rec of blocks) {
+    const p = rec.body.position;
+    const moved = Math.hypot(p.x - rec.x, p.y - rec.y);
+    const tilted = Math.abs(((rec.body.angle % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+    if (moved > 52 || tilted > 0.5) down += 1;
+  }
+  return Math.round((down / blocks.length) * 100);
+}
+
+// ---- Bridge Test ------------------------------------------------------
+// Two cliffs, a chasm, a pile of parts and a car that wants the far side.
+export function buildBridgeScene(game) {
+  const { W, H } = game;
+  const bankY = H * 0.60;
+  const leftW = W * 0.30;
+  const rightX = W * 0.68;
+  addStatic(game, Bodies.rectangle(leftW / 2, (bankY + H) / 2, leftW, H - bankY), 'cliff');
+  addStatic(game, Bodies.rectangle((rightX + W) / 2, (bankY + H) / 2, W - rightX, H - bankY), 'cliff');
+  // Abutment ledges jutting from each cliff face, a hand's breadth below
+  // bank level: something for a bridge deck — the player's or the staged
+  // one — to rest its ends on.
+  addStatic(game, Bodies.rectangle(leftW + 17, bankY + 25, 34, 14), 'cliff');
+  addStatic(game, Bodies.rectangle(rightX - 17, bankY + 25, 34, 14), 'cliff');
+
+  // Building stock on the left bank, parked behind the car so its lane
+  // to the edge stays clear: a flat stack of planks, two crates and a
+  // ball, all clear of the car's spawn footprint.
+  for (let i = 0; i < 6; i += 1) {
+    Composite.add(game.world, makePlank(leftW * 0.23, bankY - 12 - i * 19, 'wood'));
+  }
+  Composite.add(game.world, makeCrate(leftW * 0.55, bankY - 23, 'wood'));
+  Composite.add(game.world, makeCrate(leftW * 0.55, bankY - 70, 'metal'));
+  Composite.add(game.world, makeBall(leftW * 0.55, bankY - 114, 'rubber'));
+
+  const car = buildCar(leftW * 0.80, bankY - 40);
+  Composite.add(game.world, car.all);
+  game.cars.push(car);
+  game.bridge = { goalX: rightX + 30, crossed: false };
+  game.sceneKind = 'bridge';
+  return 'Bridge Test: span the chasm with planks, then drive the car across with A and D.';
+}
+
+// A ready-made span across the bridge gap — used by the staged screenshot
+// so the crossing it shows is a real one. The deck is a single rigid plank
+// whose top sits flush with the banks and whose ends rest on the cliffs'
+// abutment ledges, with a chord plank pinned beneath it for depth. Every
+// pin is placed by world anchor point, converted to each body's local
+// frame, so a length-0 pin starts with nothing to snap shut.
+export function layBridgeSpan(game) {
+  const { W, H } = game;
+  const bankY = H * 0.60;
+  const deckFrom = W * 0.302;
+  const deckTo = W * 0.678;
+  const mid = (deckFrom + deckTo) / 2;
+
+  const toLocal = (body, wx, wy) => {
+    const cos = Math.cos(-body.angle);
+    const sin = Math.sin(-body.angle);
+    const dx = wx - body.position.x;
+    const dy = wy - body.position.y;
+    return { x: dx * cos - dy * sin, y: dx * sin + dy * cos };
+  };
+  const pinAt = (bodyA, wx, wy, bodyB) => {
+    const c = Constraint.create({
+      bodyA, pointA: toLocal(bodyA, wx, wy),
+      bodyB, pointB: toLocal(bodyB, wx, wy),
+      stiffness: 1, length: 0, damping: 0.1,
+    });
+    Composite.add(game.world, c);
+    return c;
+  };
+  const deck = makePlank(mid, bankY + 6, 'wood', deckTo - deckFrom);
+  Composite.add(game.world, deck);
+  const chord = makePlank(mid, bankY + 28, 'wood', (deckTo - deckFrom) * 0.62);
+  Composite.add(game.world, chord);
+  const halfChord = (deckTo - deckFrom) * 0.31;
+  for (const t of [-0.85, 0, 0.85]) {
+    pinAt(deck, mid + t * halfChord, bankY + 17, chord);
+  }
+  // Diagonal braces were tried here and cut: pinned at the top alone
+  // each brace is a pendulum whose swing levers the span off its ledges,
+  // and pinned at both ends the solver still walks them loose under the
+  // car's weight. The pinned chord gives the deck its built depth
+  // without putting the crossing at risk.
+}
+
+export function bridgeCrossed(game) {
+  if (!game.bridge || game.bridge.crossed || game.cars.length === 0) return false;
+  const car = game.cars[0];
+  if (car.chassis.position.x > game.bridge.goalX && Math.abs(car.chassis.velocity.y) < 3.2) {
+    game.bridge.crossed = true;
+    return true;
+  }
+  return false;
+}
+
+// ---- Ramp Jump --------------------------------------------------------
+// A launch ramp, a car at the top of a run-up, and a pyramid of crates
+// waiting on the landing side.
+export function buildRampScene(game) {
+  const { W } = game;
+  const baseY = floorTop(game);
+  // One long slab, sunk at the low end until its top face meets the
+  // ground almost flush — a wheel that meets a tall step face just spins
+  // against it — and long enough that its own top end is the lip.
+  const ramp = Bodies.rectangle(W * 0.52, baseY - 40, 400, 26, { angle: -0.30 });
+  addStatic(game, ramp, 'ramp');
+
+  // Target pyramid on the landing side.
+  const tx = W * 0.86;
+  const rows = [4, 3, 2, 1];
+  rows.forEach((count, r) => {
+    for (let i = 0; i < count; i += 1) {
+      Composite.add(game.world, makeCrate(tx + (i - (count - 1) / 2) * 47, baseY - 23 - r * 46, r % 2 ? 'metal' : 'wood'));
+    }
+  });
+  Composite.add(game.world, makeBall(tx, baseY - 23 - 4 * 46 - 4, 'rubber', 20));
+
+  const car = buildCar(W * 0.16, baseY - 44);
+  Composite.add(game.world, car.all);
+  game.cars.push(car);
+  game.sceneKind = 'ramp';
+  return 'Ramp Jump: hold D and launch the car off the ramp. Land it in the crates.';
+}
+
+// ---- Playground -------------------------------------------------------
+// Everything moving at once: a seesaw, a wrecking ball over a cottage of
+// crates, a domino run and a rain of rubber balls.
+export function buildPlaygroundScene(game, rng) {
+  const { W } = game;
+  const baseY = floorTop(game);
+
+  // Seesaw with a load on one end.
+  const sx = W * 0.20;
+  const fulcrum = Bodies.polygon(sx, baseY - 20, 3, 30);
+  addStatic(game, fulcrum, 'ramp');
+  const seesaw = makePlank(sx, baseY - 52, 'wood', 230);
+  Composite.add(game.world, seesaw);
+  Composite.add(game.world, makeCrate(sx - 92, baseY - 92, 'wood'));
+  Composite.add(game.world, makeBall(sx + 96, baseY - 190, 'rubber', 20));
+
+  // Gantry with a wrecking ball beside a cottage of crates.
+  const gx = W * 0.52;
+  addStatic(game, Bodies.rectangle(gx - 130, baseY - 150, 18, 300), 'post');
+  addStatic(game, Bodies.rectangle(gx + 130, baseY - 150, 18, 300), 'post');
+  addStatic(game, Bodies.rectangle(gx, baseY - 306, 300, 18), 'beam');
+  buildWreckingBall(game.world, gx - 40, baseY - 296, 150, 29);
+  for (let r = 0; r < 3; r += 1) {
+    for (let i = 0; i < 3 - r; i += 1) {
+      Composite.add(game.world, makeCrate(gx + 66 + i * 47 + r * 23, baseY - 23 - r * 46, 'wood'));
+    }
+  }
+
+  // Domino run on the right: thin slabs standing on end.
+  const dx = W * 0.76;
+  for (let i = 0; i < 6; i += 1) {
+    const standing = Bodies.rectangle(dx + i * 44, baseY - 33, 14, 66, {
+      density: 0.0011, friction: 0.5, frictionStatic: 0.7, restitution: 0.05,
+    });
+    standing.plugin = standing.plugin || {};
+    standing.plugin.tw = { kind: 'domino', material: 'metal', w: 14, h: 66 };
+    Composite.add(game.world, standing);
+  }
+  Composite.add(game.world, makeBall(dx - 44, baseY - 120, 'rubber', 19));
+
+  // A few balls already in the air.
+  for (let i = 0; i < 5; i += 1) {
+    const b = makeBall(W * (0.3 + rng() * 0.5), 60 + rng() * 120, i % 2 ? 'rubber' : 'ice', 15 + rng() * 9);
+    Composite.add(game.world, b);
+  }
+  game.sceneKind = 'playground';
+  return 'Playground: a bit of everything. Grab the wrecking ball and let it swing.';
+}
+
+export const SCENE_BUILDERS = {
+  tower: buildTowerScene,
+  bridge: buildBridgeScene,
+  ramp: buildRampScene,
+  playground: buildPlaygroundScene,
+};
