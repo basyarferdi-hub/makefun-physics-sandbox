@@ -511,6 +511,29 @@ function drawRampMarker(ctx, game) {
   ctx.textAlign = 'center';
 }
 
+// The Goldberg machine's target zone: a dashed gold bay on the street
+// with a checkered lip — the finisher ball has to end up in here.
+function drawGoldbergZone(ctx, game) {
+  if (!game.goldberg) return;
+  const { x0, x1 } = game.goldberg.zone;
+  const groundY = game.H - 6;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 210, 62, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 6]);
+  ctx.strokeRect(x0 - 5, groundY - 58, x1 - x0 + 10, 58);
+  ctx.setLineDash([]);
+  for (let i = 0; i < 10; i += 1) {
+    ctx.fillStyle = i % 2 ? '#10151c' : '#f2f5f8';
+    ctx.fillRect(x0 + i * ((x1 - x0) / 10), groundY - 8, (x1 - x0) / 10, 8);
+  }
+  ctx.fillStyle = '#ffd23e';
+  ctx.font = 'bold 11px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillText('TARGET ZONE', (x0 + x1) / 2, groundY - 66);
+  ctx.restore();
+}
+
 export function drawWorld(game, frame) {
   const { ctx, W, H } = game;
   ctx.clearRect(0, 0, W, H);
@@ -520,6 +543,7 @@ export function drawWorld(game, frame) {
   ctx.translate(off.x, off.y);
 
   drawRampMarker(ctx, game);
+  drawGoldbergZone(ctx, game);
 
   for (const c of Composite.allConstraints(game.world)) drawConstraint(ctx, game, c);
 

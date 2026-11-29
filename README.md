@@ -4,21 +4,41 @@
 [![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/basyarferdi-hub/makefun-physics-sandbox/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 [![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/basyarferdi-hub/makefun-physics-sandbox/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
 
-**Rubble City** (version 2) — a demolition physics game at dusk. The sun
+**Rubble City** (version 3) — a demolition physics game at dusk. The sun
 is going down over the skyline, the tower on Fifth is condemned, and you
-have the crew, the charges and one evening to bring it down. Every scene
-is a job with an objective, a live progress bar and a star rating when
-the work is done. Everything is simulated live with matter-js (vendored,
-no network), painted by a custom canvas renderer, and sounded by
-synthesized WebAudio — the game ships no image or audio assets at all.
+have the crew, the charges and one evening to bring it down. Five jobs
+make a campaign: every scene is a contract with an objective, a live
+progress bar and a star rating when the work is done, and the stars are
+kept — the campaign board remembers your best night on every job.
+Everything is simulated live with matter-js (vendored, no network),
+painted by a custom canvas renderer, and sounded by synthesized
+WebAudio — the game ships no image or audio assets at all.
 
+- **A campaign, not a menu** — the Campaign board lists all five jobs
+  with the best star rating earned on each and a running total out of
+  twelve; every scene button in the toolbar carries its stars too, and
+  finishing a job files its stars away (localStorage) for the next
+  session. One tap on a job's Play button takes you to the site.
 - **Missions, not just toys** — each scene pins a job card to the top of
   the stage: the objective, a progress bar that fills as you work, and a
   one-to-three-star result banner the moment the job is done.
   *Demolition Job*: topple 90% of an eight-storey tower. *Bridge Run*:
   get the car across the chasm. *Ramp Jump*: land the car past the
-  checkered marker. *Free Play*: no job tonight — break something
-  beautiful.
+  checkered marker. *Chain Reaction*: one push — run the whole Goldberg
+  machine into the target. *Free Play*: no job tonight — break
+  something beautiful.
+- **The Goldberg Works** — a chain-reaction machine, built and waiting:
+  a starter ball held on a rooftop ramp by a single nailed chock. Pull
+  the chock and the ball runs two ramps, tips a graded run of dominoes
+  along a raised platform, and the last domino's fall creeps a perched
+  steel finisher off the lip onto an exit chute and into the target
+  zone — four stages on one live CHAIN counter, three stars if the
+  finisher arrives fast enough to set off the TNT waiting in the zone.
+- **Undo and a tidy yard** — Ctrl+Z (or the Undo button) restores the
+  last thing you spawned or erased, cars and wrecking rigs included, up
+  to forty steps back. Reset scene rebuilds the current job; Clear
+  everything empties the yard; and a snap-to-grid toggle rounds spawn
+  points to the lattice for neat, deliberate building.
 - **TNT crates that chain** — the new red crates are wired to blow. One
   blast lights every charge in reach after a short, distance-based fuse
   delay, so a single bomb at a tower's base ripples up the frame floor
@@ -65,11 +85,13 @@ writes `dossier.json` there with the vendored make.fun library.
 - `game/style.css` — the dusk-city styling
 - `game/src/materials.js` — the four materials and every part factory, TNT and glass included
 - `game/src/vehicles.js` — the driveable car and the wrecking ball
-- `game/src/scenes.js` — bounds and the four preset scenes
+- `game/src/scenes.js` — bounds and the five preset scenes, the Goldberg machine included
 - `game/src/missions.js` — the mission layer: objectives, progress, stars
+- `game/src/campaign.js` — the campaign: the job list, best stars, persistence
+- `game/src/history.js` — undo: spawn/erase snapshots and rebuilds
 - `game/src/tools.js` — the six pointer tools
-- `game/src/hud.js` — toolbar wiring and the live readouts
-- `game/src/input.js` — keyboard controls (A / D drive, Space pause)
+- `game/src/hud.js` — toolbar wiring, the campaign board and the live readouts
+- `game/src/input.js` — keyboard controls (A / D drive, Space pause, Ctrl+Z undo)
 - `game/src/render.js` — the custom canvas renderer, skyline, mission banner and all
 - `game/src/effects.js` — explosions, glass shards, particles and screen shake
 - `game/src/audio.js` — synthesized sound effects, glass crash included

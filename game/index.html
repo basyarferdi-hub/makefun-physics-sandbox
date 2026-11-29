@@ -46,6 +46,7 @@
         <button type="button" data-tool="erase" id="tool-erase">Erase</button>
         <button type="button" data-tool="blast" id="tool-blast">Blast</button>
       </div>
+      <button type="button" id="btn-snap" aria-pressed="false">Snap to grid: off</button>
     </section>
 
     <section class="panel" id="panel-world">
@@ -75,7 +76,13 @@
         <button type="button" data-scene="tower" id="scene-tower">Tower Demolition</button>
         <button type="button" data-scene="bridge" id="scene-bridge">Bridge Test</button>
         <button type="button" data-scene="ramp" id="scene-ramp">Ramp Jump</button>
+        <button type="button" data-scene="goldberg" id="scene-goldberg">Goldberg Works</button>
         <button type="button" data-scene="playground" id="scene-playground">Playground</button>
+      </div>
+      <button type="button" id="btn-campaign">Campaign board</button>
+      <div class="grid" id="edit-grid">
+        <button type="button" id="btn-undo">Undo</button>
+        <button type="button" id="btn-reset">Reset scene</button>
       </div>
       <button type="button" id="btn-clear">Clear everything</button>
     </section>
@@ -84,12 +91,21 @@
       <div class="stat"><span>Objects</span><strong id="stat-objects">0</strong></div>
       <div class="stat"><span>FPS</span><strong id="stat-fps">60</strong></div>
       <div class="stat"><span id="stat-extra-label">Mission</span><strong id="stat-extra">—</strong></div>
+      <div class="stat"><span>Campaign</span><strong id="stat-campaign">☆ 0/12</strong></div>
       <p id="message" role="status">Pick a mission, or spawn something and knock it down.</p>
-      <p id="help">A / D drive the car · Space pauses · click a bomb or TNT to light it · TNT chains, glass shatters</p>
+      <p id="help">A / D drive the car · Space pauses · Ctrl+Z undoes the last spawn or erase · R restarts the scene · click a bomb or TNT to light it · TNT chains, glass shatters</p>
     </section>
   </aside>
   <main id="stage-wrap">
     <canvas id="stage" aria-label="Rubble City physics stage"></canvas>
+    <div id="campaign-overlay" hidden>
+      <div id="campaign-card">
+        <h2>Campaign — the city contract</h2>
+        <p id="campaign-total"></p>
+        <div id="campaign-jobs"></div>
+        <button type="button" id="btn-campaign-close">Back to the yard</button>
+      </div>
+    </div>
   </main>
 </div>
 <script src="./vendor/matter.min.js"></script>

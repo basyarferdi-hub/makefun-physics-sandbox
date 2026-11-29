@@ -1,4 +1,5 @@
-// shots.js — the staged scenes behind ?shot=tower|ramp|bridge|playground.
+// shots.js — the staged scenes behind
+// ?shot=tower|ramp|bridge|playground|goldberg|campaign.
 // Each one loads the real scene, then runs the actual simulation forward
 // in fixed steps — lighting the real fuse, driving the real car — and
 // stops at the frame the screenshot wants. Nothing is posed by hand, so
@@ -84,11 +85,49 @@ function stagePlayground(game) {
   }
 }
 
+function stageGoldberg(game) {
+  game.loadScene('goldberg');
+  run(game, 50); // settle: ball on its chock, dominoes standing, finisher perched
+  const g = game.goldberg;
+  game.eraseBody(g.chock); // pull the chock — the machine runs itself
+  // Catch the chain near its climax: the domino wave down the platform,
+  // the finisher tipped off its perch and dropping toward the target
+  // zone, the banner reading CHAIN 3/4.
+  for (let i = 0; i < 900; i += 1) {
+    game.stepOnce();
+    if (g.stages >= 3 && g.finisher.position.y > game.H - 44) { run(game, 3); return; }
+  }
+}
+
+function stageCampaign(game) {
+  game.loadScene('bridge');
+  layBridgeSpan(game);
+  run(game, 45); // the span settles onto its ledges, the car waits on the bank
+  // A returning player's board: two jobs already starred, one in
+  // progress. Seed the campaign the way finished missions would have,
+  // repaint the toolbar's star labels, and open the board over the
+  // bridge — the game's structure in a single frame.
+  game.campaign.stars.tower = 3;
+  game.campaign.stars.ramp = 2;
+  if (game.refreshCampaignUI) game.refreshCampaignUI();
+  if (game.openCampaign) game.openCampaign();
+}
+
 export function stageShot(game, name) {
   switch (name) {
     case 'ramp': stageRamp(game); break;
     case 'bridge': stageBridge(game); break;
-    case 'playground': stagePlayground(game); break;
+    case 'playground': {
+      stagePlayground(game);
+      // Scroll the toolbar to its foot for this shot: the scene list
+      // with its earned stars and the Campaign / Undo / Reset controls
+      // are the game's shell, and this is the shot that shows them.
+      const toolbar = document.getElementById('toolbar');
+      if (toolbar) toolbar.scrollTop = toolbar.scrollHeight;
+      break;
+    }
+    case 'goldberg': stageGoldberg(game); break;
+    case 'campaign': stageCampaign(game); break;
     case 'tower':
     default: stageTower(game); break;
   }

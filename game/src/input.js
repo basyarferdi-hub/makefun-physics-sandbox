@@ -14,6 +14,11 @@ export function wireKeys(game) {
   };
 
   window.addEventListener('keydown', (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.code === 'KeyZ') {
+      event.preventDefault();
+      if (!event.repeat) game.undo();
+      return;
+    }
     if (event.code === 'Space') {
       event.preventDefault();
       if (!event.repeat) game.togglePause();

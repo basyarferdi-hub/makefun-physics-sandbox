@@ -149,8 +149,12 @@ export function pointerMove(game, point) {
   const p = game.pointer;
   p.x = point.x; p.y = point.y; p.inside = true;
   if (p.drag) {
-    p.drag.constraint.pointA.x = point.x;
-    p.drag.constraint.pointA.y = point.y;
+    // With snap to grid on, the drag hand lands on grid points too, so a
+    // part can be placed as precisely as it can be spawned.
+    const gx = game.snapGrid ? Math.round(point.x / 23) * 23 : point.x;
+    const gy = game.snapGrid ? Math.round(point.y / 23) * 23 : point.y;
+    p.drag.constraint.pointA.x = gx;
+    p.drag.constraint.pointA.y = gy;
   }
   if (p.rotate) {
     const { body } = p.rotate;

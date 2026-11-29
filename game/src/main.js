@@ -15,6 +15,11 @@ import { wireHud, refreshStats } from './hud.js';
 import { wireKeys } from './input.js';
 import { drawWorld } from './render.js';
 import { createMission, updateMission } from './missions.js';
+import { createCampaign } from './campaign.js';
+import {
+  createHistory, recordEraseBody, recordEraseCar, recordSpawnBody,
+  recordSpawnCar, recordSpawnWrecking, undoLast,
+} from './history.js';
 import * as sfx from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -35,11 +40,16 @@ const game = {
   tower: null,
   bridge: null,
   ramp: null,
+  goldberg: null,
   mission: null,
+  campaign: createCampaign(),
+  history: createHistory(),
+  historyGuard: false,
   sceneKind: null,
   tool: 'drag',
   material: 'wood',
   armedSpawn: null,
+  snapGrid: false,
   gravityDir: { x: 0, y: 1 },
   gravityStrength: 1,
   timeScale: 1,
@@ -61,7 +71,9 @@ function resetWorld() {
   game.tower = null;
   game.bridge = null;
   game.ramp = null;
+  game.goldberg = null;
   game.mission = null;
+  game.history.stack.length = 0; // a fresh world starts a fresh undo trail
   addBounds(game);
 }
 
@@ -83,6 +95,10 @@ game.loadScene = function loadScene(name) {
 // ---- spawning and erasing ----------------------------------------------
 
 game.spawnAt = function spawnAt(shape, x, y) {
+  if (game.snapGrid) {
+    x = Math.round(x / 23) * 23;
+    y = Math.round(y / 23) * 23;
+  }
   const mat = game.material;
   let body = null;
   switch (shape) {
@@ -98,12 +114,14 @@ game.spawnAt = function spawnAt(shape, x, y) {
       const car = buildCar(x, y + 10, mat);
       Composite.add(game.world, car.all);
       game.cars.push(car);
+      recordSpawnCar(game, car);
       sfx.spawnPop();
       game.say('Car dropped. A and D drive it.');
       return;
     }
     case 'wrecking': {
-      buildWreckingBall(game.world, x, Math.max(24, y - 120), 150, 27);
+      const rig = buildWreckingBall(game.world, x, Math.max(24, y - 120), 150, 27);
+      recordSpawnWrecking(game, rig.parts);
       sfx.spawnPop();
       game.say('Wrecking ball hung. Drag it back and let go.');
       return;
@@ -112,6 +130,7 @@ game.spawnAt = function spawnAt(shape, x, y) {
   }
   settleSpin(body, Math.random);
   Composite.add(game.world, body);
+  recordSpawnBody(game, body);
   sfx.spawnPop();
 };
 
@@ -129,6 +148,10 @@ game.requestSpawn = function requestSpawn(shape) {
 game.eraseBody = function eraseBody(body) {
   // Erasing any part of a car removes the whole car.
   const owner = game.cars.find((car) => car.all.includes(body));
+  if (!game.historyGuard) {
+    if (owner) recordEraseCar(game, owner);
+    else recordEraseBody(game, body);
+  }
   if (owner) {
     for (const part of owner.all) {
       if (part.position) Composite.remove(game.world, part);
@@ -155,6 +178,10 @@ game.setTool = function setTool(tool) {
   game.tool = tool;
   game.armedSpawn = null;
   game.pointer.ropeFrom = null;
+};
+
+game.undo = function undo() {
+  undoLast(game);
 };
 
 function applyGravity() {

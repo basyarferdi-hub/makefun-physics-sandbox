@@ -1,4 +1,4 @@
-// scenes.js — the four preset scenes. Each one is a small physics problem
+// scenes.js — the five preset scenes. Each one is a small physics problem
 // with a visible result: a tower and a bomb, a gap and the parts to bridge
 // it, a ramp and a car, and a playground where everything is already
 // moving. Scenes are laid out from the stage size so they frame well at
@@ -282,9 +282,127 @@ export function buildPlaygroundScene(game, rng) {
   return 'Playground: a bit of everything. Grab the wrecking ball and let it swing.';
 }
 
+// ---- Goldberg Works ---------------------------------------------------
+// A chain-reaction machine, built and waiting: one starter ball held on
+// a ramp by a wooden chock. Pull the chock and the ball runs the ramp,
+// tips a line of dominoes along a raised platform, the last domino's
+// fall creeps a perched steel finisher off the platform's lip onto an
+// exit chute, and the finisher rolls into the target zone — where
+// a TNT crate rewards a fast arrival. Four stages, one push.
+export function buildGoldbergScene(game) {
+  const { W } = game;
+  const baseY = floorTop(game);
+  const shelfTop = baseY - 320;
+
+  // The starter shelf, high on the left.
+  addStatic(game, Bodies.rectangle(W * 0.10, shelfTop + 15, W * 0.20, 30), 'beam');
+
+  // The ramp from the shelf's edge: a steep drop, then a shallow exit
+  // chute that levels out onto a raised platform, so the starter ball
+  // arrives at the dominoes rolling fast at their mid-height — a ball
+  // rolling on the street only ever pushes a domino's ankles.
+  const rampFrom = { x: W * 0.20, y: shelfTop };
+  const rampMid = { x: W * 0.47, y: baseY - 120 };
+  const rampEnd = { x: W * 0.63, y: baseY - 30 };
+  const rampAngle = Math.atan2(rampMid.y - rampFrom.y, rampMid.x - rampFrom.x);
+  const dropLen = Math.hypot(rampMid.x - rampFrom.x, rampMid.y - rampFrom.y) + 20;
+  addStatic(game, Bodies.rectangle(
+    (rampFrom.x + rampMid.x) / 2, (rampFrom.y + rampMid.y) / 2, dropLen, 22, { angle: rampAngle },
+  ), 'ramp');
+  const chuteAngle = Math.atan2(rampEnd.y - rampMid.y, rampEnd.x - rampMid.x);
+  const chuteLen = Math.hypot(rampEnd.x - rampMid.x, rampEnd.y - rampMid.y) + 16;
+  addStatic(game, Bodies.rectangle(
+    (rampMid.x + rampEnd.x) / 2, (rampMid.y + rampEnd.y) / 2, chuteLen, 20, { angle: chuteAngle },
+  ), 'ramp');
+
+  // The starter ball rests on the ramp near its top, held by the chock.
+  const dir = { x: Math.cos(rampAngle), y: Math.sin(rampAngle) };
+  const up = { x: Math.sin(rampAngle), y: -Math.cos(rampAngle) };
+  const onRamp = (s, lift) => ({
+    x: rampFrom.x + dir.x * s + up.x * lift,
+    y: rampFrom.y + dir.y * s + up.y * lift,
+  });
+  const starterPos = onRamp(46, 32);
+  const starter = makeBall(starterPos.x, starterPos.y, 'metal', 21);
+  Composite.add(game.world, starter);
+  const chockPos = onRamp(92, 23);
+  const chock = makeCrate(chockPos.x, chockPos.y, 'wood', 24);
+  Body.setAngle(chock, rampAngle);
+  Composite.add(game.world, chock);
+  // The chock is nailed to the ramp: on a slope this steep a loose
+  // crate would slide away on its own. Pulling the nail (the Nail
+  // tool's second click) or erasing the chock releases the ball.
+  const chockPin = Constraint.create({
+    pointA: { x: chockPos.x, y: chockPos.y },
+    bodyB: chock, pointB: { x: 0, y: 0 },
+    stiffness: 0.9, length: 0, damping: 0.08,
+  });
+  Composite.add(game.world, chockPin);
+  game.nails.set(chock.id, chockPin);
+
+  // Spares on the shelf, for rebuilding the machine your own way.
+  Composite.add(game.world, makeCrate(W * 0.055, shelfTop - 23, 'wood'));
+  Composite.add(game.world, makeBall(W * 0.135, shelfTop - 20, 'metal', 19));
+
+  // The domino run, along a raised platform at the chute's exit level.
+  // Tall, thin and spaced at just under half their height — the spacing
+  // a falling domino needs to strike the next one already past its
+  // tipping point, so the wave runs instead of leaning (probed live:
+  // shorter, wider slabs stall as a leaning pack). They are also graded
+  // taller as the run goes on, so the wave gains energy instead of
+  // losing it: the last domino falls hardest of all, right where the
+  // finisher ball is perched.
+  addStatic(game, Bodies.rectangle(W * 0.745, baseY - 13, W * 0.24, 26), 'beam');
+  const dominoes = [];
+  for (let i = 0; i < 6; i += 1) {
+    const h = 60 + i * 3;
+    const standing = Bodies.rectangle(W * 0.655 + i * W * 0.0282, baseY - 26 - h / 2, 10, h, {
+      density: 0.0013, friction: 0.45, frictionStatic: 0.4, restitution: 0.05,
+    });
+    standing.plugin = standing.plugin || {};
+    standing.plugin.tw = { kind: 'domino', material: 'metal', w: 10, h };
+    Composite.add(game.world, standing);
+    dominoes.push(standing);
+  }
+
+  // The finisher: a steel ball perched at the platform's very edge,
+  // centre three pixels inside the lip, with a short exit chute
+  // waiting just below the lip. The last domino falls flat along the
+  // platform and its tip catches the ball's flank — the few pixels of
+  // creep that buys tips it onto the chute, and gravity runs it down
+  // to the street and into the target zone.
+  const finisher = makeBall(W * 0.8615, baseY - 26 - 18, 'metal', 18);
+  Composite.add(game.world, finisher);
+  const lipFrom = { x: W * 0.857, y: baseY - 24 };
+  const lipTo = { x: W * 0.925, y: baseY - 2 };
+  const lipAngle = Math.atan2(lipTo.y - lipFrom.y, lipTo.x - lipFrom.x);
+  const lipLen = Math.hypot(lipTo.x - lipFrom.x, lipTo.y - lipFrom.y) + 12;
+  addStatic(game, Bodies.rectangle(
+    (lipFrom.x + lipTo.x) / 2, (lipFrom.y + lipTo.y) / 2, lipLen, 12, { angle: lipAngle },
+  ), 'ramp');
+
+  // The target zone: an open bay marked on the street, walled only on
+  // the far side so a rolling finisher is stopped, not shut out. A TNT
+  // crate waits inside as the bonus for a fast arrival.
+  addStatic(game, Bodies.rectangle(W * 0.985, baseY - 14, 10, 28), 'post');
+  const tnt = makeTntCrate(W * 0.94, baseY - 22);
+  Composite.add(game.world, tnt);
+
+  game.goldberg = {
+    starter, chock, dominoes, finisher, tnt,
+    finisherStart: { x: finisher.position.x, y: finisher.position.y },
+    rampEndX: W * 0.55,
+    zone: { x0: W * 0.875, x1: W * 0.985 },
+    stages: 0,
+  };
+  game.sceneKind = 'goldberg';
+  return 'Chain Reaction: the starter ball is held by a nailed chock — pull the nail (Nail tool) or erase the chock, and one ball runs the whole machine.';
+}
+
 export const SCENE_BUILDERS = {
   tower: buildTowerScene,
   bridge: buildBridgeScene,
   ramp: buildRampScene,
   playground: buildPlaygroundScene,
+  goldberg: buildGoldbergScene,
 };

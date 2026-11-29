@@ -4,7 +4,9 @@
 // the world after every simulation step, so the staged screenshots show
 // the same banner a player would see mid-job.
 
+const { Composite } = window.Matter;
 import { towerToppledPercent } from './scenes.js';
+import { recordStars } from './campaign.js';
 import * as sfx from './audio.js';
 
 function clamp01(v) { return Math.max(0, Math.min(1, v)); }
@@ -22,6 +24,7 @@ export function createMission(game) {
     case 'tower': return freshMission('tower', 'DEMOLITION JOB', 'Topple 90% of the tower');
     case 'bridge': return freshMission('bridge', 'BRIDGE RUN', 'Get the car across the chasm');
     case 'ramp': return freshMission('ramp', 'RAMP JUMP', 'Land the car past the marker');
+    case 'goldberg': return freshMission('goldberg', 'CHAIN REACTION', 'One push — run the whole chain into the target');
     case 'playground': {
       const m = freshMission('playground', 'FREE PLAY', 'No job tonight — break something beautiful');
       m.progress = null;
@@ -36,6 +39,10 @@ function finish(game, mission, stars) {
   mission.done = true;
   mission.stars = stars;
   mission.progress = 1;
+  // The campaign board keeps the best rating per job across scenes.
+  if (recordStars(game.campaign, mission.kind, stars) && game.refreshCampaignUI) {
+    game.refreshCampaignUI();
+  }
   if (!mission.announced) {
     mission.announced = true;
     sfx.successChime();
@@ -82,6 +89,34 @@ export function updateMission(game) {
     if (m.sawAir && p.x > markerX && p.y > game.H - 78) {
       const over = p.x - markerX;
       finish(game, m, over > 150 ? 3 : over > 50 ? 2 : 1);
+    }
+    return;
+  }
+
+  if (m.kind === 'goldberg') {
+    const g = game.goldberg;
+    if (!g) return;
+    // Four stages, each read straight off the world: the starter off
+    // the ramp, half the dominoes down, the whole run down, and the
+    // finisher home (or the TNT gone — it only goes off if the ball
+    // arrives carrying real speed).
+    let stages = 0;
+    if (g.starter.position.x > g.rampEndX) stages = 1;
+    const down = g.dominoes.filter((d) => {
+      const tilt = Math.abs(((d.angle % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+      return tilt > 0.6;
+    }).length;
+    if (stages === 1 && down >= 3) stages = 2;
+    if (stages === 2 && down >= 5) stages = 3;
+    const fin = g.finisher.position;
+    const tntGone = !Composite.allBodies(game.world).includes(g.tnt);
+    const home = fin.x > g.zone.x0 && fin.x < g.zone.x1 && fin.y > game.H - 76
+      && Math.hypot(g.finisher.velocity.x, g.finisher.velocity.y) < 2.5;
+    g.stages = Math.max(g.stages, stages);
+    m.progress = clamp01(g.stages / 4);
+    m.display = `CHAIN ${g.stages}/4`;
+    if (g.stages >= 3 && (home || tntGone)) {
+      finish(game, m, tntGone ? 3 : 2);
     }
   }
 }
