@@ -16,21 +16,35 @@ function stageTower(game) {
   run(game, 55); // let the stack settle into itself
   const bomb = game.tower.bombs[0];
   bomb.plugin.tw.fuse = 30; // light it, with the game's own fuse length
-  run(game, 30 + 15); // the blast, plus 15 steps of the tower coming down
+  // The base blast lights the first TNT crate, its blast lights the
+  // next, and the chain climbs the tower. Stop mid-chain: the top
+  // storeys are coming down, the mission banner reads high, and debris
+  // is still in the air.
+  run(game, 30 + 52);
 }
 
 function stageRamp(game) {
   game.loadScene('ramp');
   const car = game.cars[0];
   car.drive = 1;
-  const lipX = game.W * 0.69;
-  const launchY = game.H - 112;
-  for (let i = 0; i < 460; i += 1) {
+  // Stage a bigger jump than the car's cruising speed gives: once it
+  // is rolling at the ramp's foot, boost every part's velocity so the
+  // arc carries it well clear of the slab. Catch it mid-flight, past
+  // the lip and high, with the pyramid and the glass sheet ahead.
+  let boosted = false;
+  for (let i = 0; i < 600; i += 1) {
     game.stepOnce();
     const p = car.chassis.position;
-    if (p.x > lipX && p.y < launchY) break; // airborne, past the lip
+    if (!boosted && p.x > game.W * 0.40) {
+      boosted = true;
+      for (const part of car.all) {
+        if (part.type !== 'body') continue; // `all` also holds the car's constraints
+        Body.setVelocity(part, { x: part.velocity.x * 1.45, y: part.velocity.y * 1.45 });
+      }
+    }
+    if (boosted && p.x > game.W * 0.72 && p.y < game.H - 104) break;
   }
-  run(game, 7); // a breath of flight before the shutter
+  run(game, 3); // a breath of flight before the shutter
 }
 
 function stageBridge(game) {
@@ -39,24 +53,35 @@ function stageBridge(game) {
   run(game, 45); // the span settles onto its ledges
   const car = game.cars[0];
   car.drive = 1;
-  const midSpan = game.W * 0.47;
-  for (let i = 0; i < 460; i += 1) {
+  // Drive the whole way this time: the shot wants the car on the far
+  // bank under a JOB DONE banner, stars and all. Cut the drive the
+  // moment it crosses so it coasts to a stop on the bank instead of
+  // climbing the TNT crate parked past the goal.
+  for (let i = 0; i < 600; i += 1) {
     game.stepOnce();
-    if (car.chassis.position.x > midSpan) break;
+    if (game.bridge.crossed) { car.drive = 0; break; }
   }
-  run(game, 2);
+  run(game, 8);
 }
 
 function stagePlayground(game) {
   game.loadScene('playground');
   run(game, 110); // balls landing, seesaw tipping
-  // Send the wrecking ball swinging toward the crate cottage, then catch
-  // it on the way in.
+  // Send the wrecking ball swinging toward the crate cottage, then
+  // catch the moment it arrives: step until glass shards are in the
+  // air (the cottage roof going) or the ball reaches the cottage
+  // front, plus a few steps for the debris to bloom.
   const ball = Composite.allBodies(game.world).find(
     (b) => b.plugin && b.plugin.tw && b.plugin.tw.kind === 'wrecking-ball',
   );
-  if (ball) Body.setVelocity(ball, { x: 9.5, y: 0 });
-  run(game, 30);
+  if (ball) Body.setVelocity(ball, { x: 10.5, y: 0 });
+  const cottageFront = game.W * 0.52 + 60;
+  for (let i = 0; i < 160; i += 1) {
+    game.stepOnce();
+    const shardsFlying = game.fx.particles.some((p) => p.shard);
+    if (shardsFlying) { run(game, 5); return; }
+    if (ball && ball.position.x > cottageFront) { run(game, 5); return; }
+  }
 }
 
 export function stageShot(game, name) {

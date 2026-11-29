@@ -35,6 +35,30 @@ export function spawnParticles(fx, x, y, options = {}) {
   if (fx.particles.length > 900) fx.particles.splice(0, fx.particles.length - 900);
 }
 
+// Glass shards: sharp little slivers that spin as they fly and tumble.
+// They ride the same particle list as the sparks and smoke; the renderer
+// paints a shard as a small rotated sliver instead of a square.
+export function spawnShards(fx, x, y, count = 18) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const v = 2 + Math.random() * 6.5;
+    fx.particles.push({
+      x, y,
+      vx: Math.cos(angle) * v,
+      vy: Math.sin(angle) * v - 2.5,
+      life: 42 + Math.random() * 30,
+      maxLife: 72,
+      size: 3 + Math.random() * 6,
+      color: Math.random() < 0.5 ? '#d8f2ff' : '#8fd0f5',
+      gravity: 0.22,
+      shard: true,
+      angle: Math.random() * Math.PI,
+      spin: (Math.random() - 0.5) * 0.45,
+    });
+  }
+  if (fx.particles.length > 900) fx.particles.splice(0, fx.particles.length - 900);
+}
+
 export function explode(fx, world, x, y, options = {}) {
   const radius = options.radius ?? 190;
   const power = options.power ?? 26;
@@ -70,6 +94,7 @@ export function stepEffects(fx) {
     p.x += p.vx; p.y += p.vy;
     p.vy += p.gravity;
     p.vx *= 0.985; p.vy *= 0.99;
+    if (p.shard) p.angle += p.spin;
     p.life -= 1;
     if (p.life <= 0) fx.particles.splice(i, 1);
   }

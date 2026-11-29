@@ -1,19 +1,20 @@
-// main.js — Tumbleworks bootstrap and simulation core. matter-js (loaded
+// main.js — Rubble City bootstrap and simulation core. matter-js (loaded
 // as a classic script before this module) does the physics; this file owns
-// the shared game state, the fixed-step loop, bomb fuses, car driving,
-// collision sounds and the wiring between the toolbar, the tools, the
-// renderer and the scenes.
+// the shared game state, the fixed-step loop, bomb and TNT fuses and their
+// chain reactions, glass shattering, car driving, collision sounds and
+// the wiring between the toolbar, the tools, the renderer and the scenes.
 
 const { Engine, Composite, Events } = window.Matter;
 
-import { createEffects, explode, stepEffects } from './effects.js';
-import { makeBall, makeBomb, makeCrate, makePlank, makePolygon, makeWheel, makeRng, settleSpin } from './materials.js';
+import { createEffects, explode, spawnShards, stepEffects } from './effects.js';
+import { chainLight, makeBall, makeBomb, makeCrate, makeGlassPane, makePlank, makePolygon, makeTntCrate, makeWheel, makeRng, settleSpin } from './materials.js';
 import { buildCar, buildWreckingBall, driveCar } from './vehicles.js';
 import { addBounds, bridgeCrossed, layBridgeSpan, SCENE_BUILDERS } from './scenes.js';
 import { createPointer, pointerDown, pointerMove, pointerUp } from './tools.js';
 import { wireHud, refreshStats } from './hud.js';
 import { wireKeys } from './input.js';
 import { drawWorld } from './render.js';
+import { createMission, updateMission } from './missions.js';
 import * as sfx from './audio.js';
 import { stageShot } from './shots.js';
 
@@ -33,6 +34,8 @@ const game = {
   cars: [],
   tower: null,
   bridge: null,
+  ramp: null,
+  mission: null,
   sceneKind: null,
   tool: 'drag',
   material: 'wood',
@@ -57,6 +60,8 @@ function resetWorld() {
   game.ropes.clear();
   game.tower = null;
   game.bridge = null;
+  game.ramp = null;
+  game.mission = null;
   addBounds(game);
 }
 
@@ -70,6 +75,7 @@ game.loadScene = function loadScene(name) {
   const builder = SCENE_BUILDERS[name];
   if (!builder) return;
   const message = builder(game, makeRng(1234));
+  game.mission = createMission(game);
   game.say(message);
   refreshStats(game);
 };
@@ -86,6 +92,8 @@ game.spawnAt = function spawnAt(shape, x, y) {
     case 'wheel': body = makeWheel(x, y, mat); break;
     case 'polygon': body = makePolygon(x, y, mat, Math.random); break;
     case 'bomb': body = makeBomb(x, y); break;
+    case 'tnt': body = makeTntCrate(x, y); break;
+    case 'glass': body = makeGlassPane(x, y); break;
     case 'car': {
       const car = buildCar(x, y + 10, mat);
       Composite.add(game.world, car.all);
@@ -186,24 +194,64 @@ function detonate(bomb) {
   const { x, y } = bomb.position;
   Composite.remove(game.world, bomb);
   explode(game.fx, game.world, x, y, { radius: 215, power: 30 });
+  chainLight(game.world, x, y, 215);
   sfx.boomSound();
 }
+
+// A tower block that has been destroyed outright — blown up or shattered
+// — counts as toppled even though its body has left the world.
+function markTowerGone(body) {
+  if (!game.tower) return;
+  const rec = game.tower.blocks.find((r) => r.body === body);
+  if (rec) rec.gone = true;
+}
+
+function detonateTnt(crate) {
+  const { x, y } = crate.position;
+  markTowerGone(crate);
+  Composite.remove(game.world, crate);
+  explode(game.fx, game.world, x, y, { radius: 248, power: 37 });
+  chainLight(game.world, x, y, 248);
+  sfx.boomSound();
+}
+
+// Glass gives up: remove the pane and throw its shards. A pane caught in
+// a blast or slammed by something heavy shatters; a gentle touch does
+// not (the threshold lives in the collision handler below).
+function shatterGlass(pane) {
+  const tw = pane.plugin && pane.plugin.tw;
+  if (!tw || tw.kind !== 'glass' || tw.shattered) return;
+  tw.shattered = true;
+  markTowerGone(pane);
+  const { x, y } = pane.position;
+  Composite.remove(game.world, pane);
+  spawnShards(game.fx, x, y, 20);
+  sfx.glassSound();
+}
+game.shatterGlass = shatterGlass;
 
 function stepPhysics() {
   Engine.update(game.engine, STEP_MS);
   for (const car of game.cars) driveCar(car);
-  // Bomb fuses burn in steps; a lit bomb sparks as it goes.
+  // Explosive fuses burn in steps; a lit one sparks as it goes. Bombs and
+  // TNT crates share the countdown — the chain reactions lit by
+  // chainLight land here and go off a few steps after the blast that
+  // caught them.
   for (const body of Composite.allBodies(game.world)) {
     const tw = body.plugin && body.plugin.tw;
-    if (tw && tw.kind === 'bomb' && tw.fuse >= 0) {
+    if (tw && (tw.kind === 'bomb' || tw.kind === 'tnt') && tw.fuse >= 0) {
       tw.fuse -= 1;
-      if (tw.fuse === 0) detonate(body);
+      if (tw.fuse === 0) {
+        if (tw.kind === 'tnt') detonateTnt(body);
+        else detonate(body);
+      }
     }
   }
   if (game.bridge && !game.bridge.crossed && game.frame % 12 === 0 && bridgeCrossed(game)) {
     sfx.successChime();
     game.say('It crossed! The bridge held. Now break it and build a better one.');
   }
+  updateMission(game);
   stepEffects(game.fx);
   game.frame += 1;
 }
@@ -237,6 +285,25 @@ function init() {
       const a = pair.bodyA; const b = pair.bodyB;
       const rel = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
       if (rel > hardest) hardest = rel;
+      // Glass shatters on a hard knock: a falling crate, a landing car,
+      // debris thrown by a blast. A gentle rest against a pane is fine.
+      if (rel > 7.2) {
+        for (const body of [a, b]) {
+          const tw = body.plugin && body.plugin.tw;
+          if (tw && tw.kind === 'glass') shatterGlass(body);
+        }
+      }
+      // A TNT crate slammed hard enough — a wrecking ball, a collapsing
+      // storey — catches fire and goes off a moment later.
+      if (rel > 11) {
+        for (const body of [a, b]) {
+          const tw = body.plugin && body.plugin.tw;
+          if (tw && tw.kind === 'tnt' && tw.fuse < 0) {
+            tw.fuse = 14;
+            sfx.fuseHiss();
+          }
+        }
+      }
     }
     if (hardest > 2.4) sfx.thud(hardest);
   });
@@ -267,7 +334,7 @@ function init() {
   }
 
   game.loadScene('tower');
-  game.say('Welcome to Tumbleworks. The tower is loaded and the bomb is placed — click the bomb at its base.');
+  game.say('Welcome to Rubble City. Mission: topple 90% of the tower — click the bomb at its base and let the TNT chain do the rest.');
 
   let last = performance.now();
   let accumulator = 0;

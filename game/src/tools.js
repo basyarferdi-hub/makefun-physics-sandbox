@@ -7,7 +7,7 @@
 
 const { Bodies, Body, Composite, Constraint, Query } = window.Matter;
 import { explode } from './effects.js';
-import { lightFuse } from './materials.js';
+import { chainLight, lightFuse } from './materials.js';
 import * as sfx from './audio.js';
 
 export function createPointer() {
@@ -33,8 +33,9 @@ function topBodyAt(game, point) {
   return hits.length > 0 ? hits[hits.length - 1] : null;
 }
 
-function isBomb(body) {
-  return body && body.plugin && body.plugin.tw && body.plugin.tw.kind === 'bomb';
+function isExplosive(body) {
+  const tw = body && body.plugin && body.plugin.tw;
+  return !!tw && (tw.kind === 'bomb' || tw.kind === 'tnt');
 }
 
 export function pointerDown(game, point) {
@@ -52,6 +53,7 @@ export function pointerDown(game, point) {
 
   if (game.tool === 'blast') {
     explode(game.fx, game.world, point.x, point.y, {});
+    chainLight(game.world, point.x, point.y, 190);
     sfx.boomSound();
     return;
   }
@@ -61,7 +63,7 @@ export function pointerDown(game, point) {
     return;
   }
 
-  if (isBomb(body) && game.tool !== 'nail') {
+  if (isExplosive(body) && game.tool !== 'nail') {
     lightFuse(body);
     sfx.fuseHiss();
     game.say('Fuse lit — stand back.');

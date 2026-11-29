@@ -1,4 +1,4 @@
-// Tumbleworks — hand-in program (Node 22, standard library only).
+// Rubble City — hand-in program (Node 22, standard library only).
 //
 // The game itself is the static site in game/ (open game/index.html in a
 // browser, no build step, no network). This program delivers it: it copies
@@ -60,12 +60,12 @@ try {
   const dossier = buildDossier(outputDir, caps);
   writeFileSync(join(outputDir, 'dossier.json'), dossier);
   const bytes = statSync(join(outputDir, 'dossier.json')).size;
-  console.log(`tumbleworks: handed in ${gameFiles} game files and ${shotFiles} screenshots; dossier.json is ${bytes} bytes`);
+  console.log(`rubble-city: handed in ${gameFiles} game files and ${shotFiles} screenshots; dossier.json is ${bytes} bytes`);
 } catch (err) {
   if (err instanceof DossierError) {
-    console.error(`tumbleworks: the dossier library refused this entry: ${err.message}`);
+    console.error(`rubble-city: the dossier library refused this entry: ${err.message}`);
   } else {
-    console.error('tumbleworks: hand-in failed before the dossier could be written');
+    console.error('rubble-city: hand-in failed before the dossier could be written');
   }
   process.exitCode = 1;
 }

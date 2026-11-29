@@ -76,7 +76,7 @@ export function wireHud(game) {
   document.getElementById('btn-clear').addEventListener('click', () => {
     sfx.uiClick();
     game.clearAll();
-    game.say('Stage cleared. A blank blueprint — build something worth breaking.');
+    game.say('Stage cleared. Empty streets — build something worth breaking.');
   });
 
   game.messageEl = document.getElementById('message');
@@ -90,7 +90,11 @@ export function refreshStats(game) {
   if (objectsEl) objectsEl.textContent = String(game.dynamicCount);
   if (fpsEl) fpsEl.textContent = String(Math.round(game.fps));
   if (!extraEl) return;
-  if (game.sceneKind === 'tower') {
+  if (game.mission) {
+    extraLabel.textContent = 'Mission';
+    const m = game.mission;
+    extraEl.textContent = m.done ? `${'★'.repeat(m.stars)}${'☆'.repeat(3 - m.stars)}` : m.display;
+  } else if (game.sceneKind === 'tower') {
     extraLabel.textContent = 'Toppled';
     const pct = towerToppledPercent(game);
     extraEl.textContent = pct === null ? '—' : `${pct}%`;

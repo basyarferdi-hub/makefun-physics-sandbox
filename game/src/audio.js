@@ -83,6 +83,17 @@ export function boomSound() {
 
 export function fuseHiss() { noiseBurst(0.5, 0.05, 6000); }
 
+// Glass breaking: a bright crash and a scatter of high tinkling notes
+// landing at slightly different moments, like shards hitting the street.
+export function glassSound() {
+  if (!ctx) return;
+  noiseBurst(0.16, 0.22, 8000);
+  tone(2350, 1700, 0.10, 'triangle', 0.12);
+  tone(3150, 2400, 0.09, 'triangle', 0.09, 0.03);
+  tone(2650, 1900, 0.12, 'triangle', 0.08, 0.07);
+  tone(3600, 2800, 0.08, 'triangle', 0.06, 0.12);
+}
+
 export function successChime() {
   if (!ctx) return;
   tone(523, 523, 0.14, 'triangle', 0.16);

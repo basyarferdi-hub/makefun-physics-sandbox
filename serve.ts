@@ -1,4 +1,4 @@
-// Tumbleworks — local play server (Node 22, standard library only).
+// Rubble City — local play server (Node 22, standard library only).
 // Serves the static game in game/ at http://localhost:8080 so it can be
 // played and screenshotted in a desktop browser. Development only.
 //
@@ -60,5 +60,5 @@ const server = createServer((request, response) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`tumbleworks: game/ is served at http://localhost:${port}`);
+  console.log(`rubble-city: game/ is served at http://localhost:${port}`);
 });

@@ -1,17 +1,17 @@
-/* Tumbleworks — blueprint styling: deep drafting-table blue, cyan grid
-   lines, amber highlights. The toolbar is a fixed dock on the left; the
-   canvas stage takes whatever room is left. */
+/* Rubble City — dusk styling: deep indigo and plum panels, warm sunset
+   amber highlights, cream ink. The toolbar is a fixed dock on the left;
+   the canvas stage takes whatever room is left. */
 
 :root {
-  --ink: #dceeff;
-  --ink-dim: #8fb8d8;
-  --paper: #0d2137;
-  --panel: #10283f;
-  --panel-edge: #2e6da4;
-  --accent: #ffb340;
-  --accent-ink: #23180a;
-  --good: #7be0a3;
-  --bad: #ff7a6b;
+  --ink: #ffeedd;
+  --ink-dim: #c9a58c;
+  --paper: #1c1440;
+  --panel: #2a1740;
+  --panel-edge: #6b4470;
+  --accent: #ff9e45;
+  --accent-ink: #2a1503;
+  --good: #8fe6ae;
+  --bad: #ff8a75;
 }
 
 * { box-sizing: border-box; }
@@ -32,7 +32,7 @@ html, body {
   flex: 0 0 216px;
   overflow-y: auto;
   padding: 10px 10px 14px;
-  background: linear-gradient(180deg, #123252, var(--panel));
+  background: linear-gradient(180deg, #4b2158, var(--panel) 55%, #180d2a);
   border-right: 2px solid var(--panel-edge);
 }
 
@@ -51,7 +51,7 @@ html, body {
   border-radius: 6px;
   padding: 7px 8px 9px;
   margin-bottom: 9px;
-  background: rgba(9, 26, 43, 0.55);
+  background: rgba(24, 13, 42, 0.55);
 }
 .panel h2 {
   margin: 2px 0 6px;
@@ -69,7 +69,7 @@ html, body {
 button {
   appearance: none;
   border: 1px solid var(--panel-edge);
-  background: #173a5c;
+  background: #3d2358;
   color: var(--ink);
   border-radius: 5px;
   padding: 6px 4px;
@@ -78,7 +78,7 @@ button {
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s, transform 0.05s;
 }
-button:hover { background: #1e4a75; }
+button:hover { background: #54306e; }
 button:active { transform: translateY(1px); }
 button.on {
   background: var(--accent);

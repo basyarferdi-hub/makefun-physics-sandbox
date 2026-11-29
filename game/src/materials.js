@@ -3,7 +3,7 @@
 // plus the colours the renderer paints with, so a wooden crate and an ice
 // crate behave as differently as they look.
 
-const { Bodies, Body } = window.Matter;
+const { Bodies, Body, Composite } = window.Matter;
 
 export const MATERIALS = {
   wood: {
@@ -28,9 +28,9 @@ export const MATERIALS = {
   },
 };
 
-export const SHAPES = ['crate', 'ball', 'plank', 'wheel', 'polygon', 'bomb', 'car', 'wrecking'];
+export const SHAPES = ['crate', 'ball', 'plank', 'wheel', 'polygon', 'bomb', 'tnt', 'glass', 'car', 'wrecking'];
 
-// Tag a body as a Tumbleworks part so the renderer, the tools and the
+// Tag a body as a Rubble City part so the renderer, the tools and the
 // scene trackers can tell what it is and what it is made of.
 function tag(body, kind, materialKey, extra = {}) {
   body.plugin = body.plugin || {};
@@ -86,11 +86,46 @@ export function makeBomb(x, y, radius = 21) {
   return tag(body, 'bomb', 'bomb', { r: radius, fuse: -1 });
 }
 
-// Light a bomb's fuse: fuse counts down in simulation steps, then the
-// bomb goes off. A bomb that is already lit ignores a second lighting.
-export function lightFuse(bombBody) {
-  const tw = bombBody.plugin && bombBody.plugin.tw;
-  if (tw && tw.kind === 'bomb' && tw.fuse < 0) tw.fuse = 34;
+// A TNT crate: a wooden crate packed with explosives. It builds like a
+// crate, but when its fuse burns down — lit by a click or caught in a
+// nearby blast — it goes off harder than a bomb and lights whatever
+// explosives stand near it, so a stack of them chains.
+export function makeTntCrate(x, y, size = 44) {
+  const body = Bodies.rectangle(x, y, size, size, {
+    density: 0.0016, friction: 0.55, frictionStatic: 0.8, restitution: 0.1, frictionAir: 0.008,
+    chamfer: { radius: 3 },
+  });
+  return tag(body, 'tnt', 'wood', { w: size, h: size, fuse: -1 });
+}
+
+// A pane of glass: light, slick and fragile. It builds like a thin plank,
+// but a hard knock — a falling crate, a landing car, a blast wave —
+// shatters it into shards instead of bouncing off (see main.js).
+export function makeGlassPane(x, y, w = 96, h = 10) {
+  const body = Bodies.rectangle(x, y, w, h, {
+    density: 0.0007, friction: 0.15, frictionStatic: 0.2, restitution: 0.2, frictionAir: 0.006,
+    chamfer: { radius: 1 },
+  });
+  return tag(body, 'glass', 'ice', { w, h });
+}
+
+// Light an explosive's fuse: the fuse counts down in simulation steps,
+// then the body goes off. One already lit ignores a second lighting.
+export function lightFuse(body, steps = 34) {
+  const tw = body.plugin && body.plugin.tw;
+  if (tw && (tw.kind === 'bomb' || tw.kind === 'tnt') && tw.fuse < 0) tw.fuse = steps;
+}
+
+// Catch every unlit explosive within reach of a blast at (x, y) and light
+// it, with a fuse that grows with distance — a chain ripples outward
+// through a stack of TNT instead of firing it all in the same step.
+export function chainLight(world, x, y, radius) {
+  for (const body of Composite.allBodies(world)) {
+    const tw = body.plugin && body.plugin.tw;
+    if (!tw || (tw.kind !== 'bomb' && tw.kind !== 'tnt') || tw.fuse >= 0) continue;
+    const d = Math.hypot(body.position.x - x, body.position.y - y);
+    if (d <= radius + 48) tw.fuse = 6 + Math.round(d / 13);
+  }
 }
 
 // Small deterministic RNG (mulberry32) so staged scenes and screenshots

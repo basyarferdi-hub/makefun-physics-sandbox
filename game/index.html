@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tumbleworks — a physics sandbox</title>
+<title>Rubble City — a demolition physics game</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
 <div id="app">
-  <aside id="toolbar" aria-label="Tumbleworks toolbox">
-    <h1 id="brand">TUMBLE<span>WORKS</span></h1>
-    <p id="tagline">a physics sandbox</p>
+  <aside id="toolbar" aria-label="Rubble City toolbox">
+    <h1 id="brand">RUBBLE<span>CITY</span></h1>
+    <p id="tagline">a demolition physics game</p>
 
     <section class="panel" id="panel-spawn">
       <h2>Spawn</h2>
@@ -22,6 +22,8 @@
         <button type="button" data-spawn="wheel" id="spawn-wheel">Wheel</button>
         <button type="button" data-spawn="polygon" id="spawn-polygon">Polygon</button>
         <button type="button" data-spawn="bomb" id="spawn-bomb">Bomb</button>
+        <button type="button" data-spawn="tnt" id="spawn-tnt">TNT crate</button>
+        <button type="button" data-spawn="glass" id="spawn-glass">Glass</button>
         <button type="button" data-spawn="car" id="spawn-car">Car</button>
         <button type="button" data-spawn="wrecking" id="spawn-wrecking">Wrecker</button>
       </div>
@@ -81,13 +83,13 @@
     <section class="panel" id="panel-stats">
       <div class="stat"><span>Objects</span><strong id="stat-objects">0</strong></div>
       <div class="stat"><span>FPS</span><strong id="stat-fps">60</strong></div>
-      <div class="stat"><span id="stat-extra-label">Toppled</span><strong id="stat-extra">—</strong></div>
-      <p id="message" role="status">Pick a scene, or spawn something and knock it down.</p>
-      <p id="help">A / D drive the car · Space pauses · click a bomb to light it</p>
+      <div class="stat"><span id="stat-extra-label">Mission</span><strong id="stat-extra">—</strong></div>
+      <p id="message" role="status">Pick a mission, or spawn something and knock it down.</p>
+      <p id="help">A / D drive the car · Space pauses · click a bomb or TNT to light it · TNT chains, glass shatters</p>
     </section>
   </aside>
   <main id="stage-wrap">
-    <canvas id="stage" aria-label="Tumbleworks physics stage"></canvas>
+    <canvas id="stage" aria-label="Rubble City physics stage"></canvas>
   </main>
 </div>
 <script src="./vendor/matter.min.js"></script>

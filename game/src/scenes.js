@@ -5,7 +5,7 @@
 // any window size.
 
 const { Bodies, Body, Composite, Constraint } = window.Matter;
-import { makeBall, makeBomb, makeCrate, makePlank } from './materials.js';
+import { makeBall, makeBomb, makeCrate, makeGlassPane, makePlank, makeTntCrate } from './materials.js';
 import { buildCar, buildWreckingBall } from './vehicles.js';
 
 function addStatic(game, body, style) {
@@ -46,10 +46,18 @@ export function buildTowerScene(game) {
   add(makePlank(cx, y - 9, 'wood', gap + 120));
   y -= 18;
   for (let s = 0; s < storeys; s += 1) {
-    add(makeCrate(cx - gap / 2, y - crateSize / 2, s % 3 === 2 ? 'metal' : 'wood', crateSize));
-    add(makeCrate(cx + gap / 2, y - crateSize / 2, s % 3 === 1 ? 'metal' : 'wood', crateSize));
+    // Three of the column blocks are TNT crates, spread up the tower so
+    // one good blast at the base chains through all of them; two of the
+    // floors are glass panes that shatter as the storeys come down.
+    add(s === 4
+      ? makeTntCrate(cx - gap / 2, y - crateSize / 2, crateSize)
+      : makeCrate(cx - gap / 2, y - crateSize / 2, s % 3 === 2 ? 'metal' : 'wood', crateSize));
+    add(s === 1 || s === 6
+      ? makeTntCrate(cx + gap / 2, y - crateSize / 2, crateSize)
+      : makeCrate(cx + gap / 2, y - crateSize / 2, s % 3 === 1 ? 'metal' : 'wood', crateSize));
     y -= crateSize;
-    add(makePlank(cx, y - 9, 'wood', gap + 110));
+    if (s === 2 || s === 5) add(makeGlassPane(cx, y - 5, gap + 110, 10));
+    else add(makePlank(cx, y - 9, 'wood', gap + 110));
     y -= 18;
   }
   add(makeBall(cx, y - 22, 'rubber', 21)); // the cherry on top
@@ -68,7 +76,7 @@ export function buildTowerScene(game) {
   }
   game.tower = { blocks: tower, bombs: [bomb, bomb2] };
   game.sceneKind = 'tower';
-  return 'Tower Demolition: eight storeys, one bomb at the base. Click the bomb and count the fall.';
+  return 'Demolition Job: topple 90% of the tower. Click the bomb at its base — the blast chains through the TNT crates hidden in the frame.';
 }
 
 // What share of the tower's parts have been knocked out of place.
@@ -78,6 +86,7 @@ export function towerToppledPercent(game) {
   if (blocks.length === 0) return 0;
   let down = 0;
   for (const rec of blocks) {
+    if (rec.gone) { down += 1; continue; } // destroyed outright counts double-quick
     const p = rec.body.position;
     const moved = Math.hypot(p.x - rec.x, p.y - rec.y);
     const tilted = Math.abs(((rec.body.angle % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
@@ -114,9 +123,17 @@ export function buildBridgeScene(game) {
   const car = buildCar(leftW * 0.80, bankY - 40);
   Composite.add(game.world, car.all);
   game.cars.push(car);
-  game.bridge = { goalX: rightX + 30, crossed: false };
+  game.bridge = { goalX: rightX + 30, crossed: false, startX: leftW * 0.80 };
+
+  // The far bank is a little street front: a glass awning on two
+  // brackets over the road the car rolls in on, and a TNT crate parked
+  // past the goal as a bonus for anyone who arrives too hot.
+  addStatic(game, Bodies.rectangle(rightX + 58, bankY - 118, 10, 16), 'post');
+  addStatic(game, Bodies.rectangle(rightX + 202, bankY - 118, 10, 16), 'post');
+  Composite.add(game.world, makeGlassPane(rightX + 130, bankY - 130, 154, 8));
+  Composite.add(game.world, makeTntCrate(rightX + 268, bankY - 22));
   game.sceneKind = 'bridge';
-  return 'Bridge Test: span the chasm with planks, then drive the car across with A and D.';
+  return 'Bridge Run: span the chasm with planks, then drive the car across with A and D. Mind the shop windows.';
 }
 
 // A ready-made span across the bridge gap — used by the staged screenshot
@@ -195,11 +212,18 @@ export function buildRampScene(game) {
   });
   Composite.add(game.world, makeBall(tx, baseY - 23 - 4 * 46 - 4, 'rubber', 20));
 
+  // A glass sheet lies flat in the landing zone past the marker — a
+  // good landing smashes straight through it — and a TNT crate waits
+  // at the pyramid's flank.
+  Composite.add(game.world, makeGlassPane(W * 0.815, baseY - 5, 120, 10));
+  Composite.add(game.world, makeTntCrate(tx + 128, baseY - 22));
+
   const car = buildCar(W * 0.16, baseY - 44);
   Composite.add(game.world, car.all);
   game.cars.push(car);
+  game.ramp = { baseX: W * 0.30, markerX: W * 0.78 };
   game.sceneKind = 'ramp';
-  return 'Ramp Jump: hold D and launch the car off the ramp. Land it in the crates.';
+  return 'Ramp Jump: hold D and launch the car off the ramp. Land it past the marker — bonus style through the glass.';
 }
 
 // ---- Playground -------------------------------------------------------
@@ -226,9 +250,16 @@ export function buildPlaygroundScene(game, rng) {
   buildWreckingBall(game.world, gx - 40, baseY - 296, 150, 29);
   for (let r = 0; r < 3; r += 1) {
     for (let i = 0; i < 3 - r; i += 1) {
-      Composite.add(game.world, makeCrate(gx + 66 + i * 47 + r * 23, baseY - 23 - r * 46, 'wood'));
+      // The cottage hides a TNT crate in its ground floor: swing the
+      // ball hard enough to crush it and the whole cottage goes up.
+      if (r === 0 && i === 1) Composite.add(game.world, makeTntCrate(gx + 66 + i * 47 + r * 23, baseY - 23 - r * 46));
+      else Composite.add(game.world, makeCrate(gx + 66 + i * 47 + r * 23, baseY - 23 - r * 46, 'wood'));
     }
   }
+  // A glass roof over the cottage, resting on the top crate and a
+  // scaffold pole, waiting for the ball.
+  addStatic(game, Bodies.rectangle(gx + 196, baseY - 69, 10, 138), 'post');
+  Composite.add(game.world, makeGlassPane(gx + 113, baseY - 143, 190, 10));
 
   // Domino run on the right: thin slabs standing on end.
   const dx = W * 0.76;
